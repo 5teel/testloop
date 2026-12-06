@@ -7,8 +7,5 @@
     "moduleResolution": "node"
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"],
-  "references": [
-    { "path": "../sdk" }
-  ]
+  "exclude": ["node_modules", "dist"]
 }
