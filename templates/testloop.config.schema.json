@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "description": "Your Testloop project ID"
+    },
+    "apiUrl": {
+      "type": "string",
+      "description": "Testloop API URL",
+      "default": "https://api.testloop.dev/v1"
+    },
+    "spendingLimits": {
+      "type": "object",
+      "properties": {
+        "maxMinutesPerTest": {
+          "type": "number",
+          "description": "Maximum minutes allowed per test request"
+        },
+        "requireApprovalAbove": {
+          "type": "number",
+          "description": "Require human approval for tests above this threshold"
+        }
+      }
+    },
+    "editor": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["cursor", "claude", "windsurf", "other"],
+          "description": "Editor/IDE type"
+        },
+        "mcpConfigPath": {
+          "type": "string",
+          "description": "Path to MCP configuration file"
+        }
+      }
+    }
+  }
+}
