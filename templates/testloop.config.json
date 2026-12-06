@@ -1,0 +1,13 @@
+{
+  "$schema": "./testloop.config.schema.json",
+  "projectId": "your-project-id",
+  "apiUrl": "https://api.testloop.dev/v1",
+  "spendingLimits": {
+    "maxMinutesPerTest": 100,
+    "requireApprovalAbove": 50
+  },
+  "editor": {
+    "type": "cursor",
+    "mcpConfigPath": "/Users/username/.cursor/mcp.json"
+  }
+}

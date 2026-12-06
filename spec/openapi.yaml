@@ -1,0 +1,1084 @@
+openapi: 3.1.0
+info:
+  title: Testloop API
+  version: 1.0.0
+  description: |
+    Public API for Testloop - a peer-to-peer app testing platform.
+    
+    ## Authentication
+    - API Key: Per-project key for programmatic access
+    - Device Code Flow: Interactive login for CLI
+    
+    ## Minutes System
+    - Testers earn minutes by testing apps
+    - Developers spend minutes to get their apps tested
+    - Minutes can be purchased
+    - Minutes are held in escrow until feedback is validated
+    
+  license:
+    name: MIT
+    url: https://github.com/5teel/testloop/blob/main/LICENSE
+
+servers:
+  - url: https://api.testloop.dev/v1
+    description: Production
+  - url: http://localhost:3000/v1
+    description: Mock server
+
+security:
+  - ApiKey: []
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
+
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+    Project:
+      type: object
+      required:
+        - id
+        - name
+        - userId
+        - createdAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        userId:
+          type: string
+        apiKey:
+          type: string
+          description: Only returned on creation
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    MinuteBalance:
+      type: object
+      required:
+        - userId
+        - available
+        - escrowed
+        - total
+      properties:
+        userId:
+          type: string
+        available:
+          type: number
+          description: Minutes available to spend
+        escrowed:
+          type: number
+          description: Minutes held in escrow for pending tests
+        total:
+          type: number
+          description: Total minutes (available + escrowed)
+
+    LedgerEntry:
+      type: object
+      required:
+        - id
+        - userId
+        - type
+        - amount
+        - balance
+        - createdAt
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        type:
+          type: string
+          enum:
+            - earned
+            - spent
+            - purchased
+            - escrowed
+            - released
+            - refunded
+            - penalty
+        amount:
+          type: number
+          description: Positive for credits, negative for debits
+        balance:
+          type: number
+          description: Balance after this entry
+        testRequestId:
+          type: string
+        feedbackId:
+          type: string
+        description:
+          type: string
+        metadata:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+
+    TestTemplate:
+      type: string
+      enum:
+        - smoke_test
+        - first_impression
+        - bug_hunt
+        - multiplayer_session
+        - device_matrix
+
+    DevicePlatform:
+      type: string
+      enum:
+        - web
+        - ios
+        - android
+        - desktop
+
+    TestRequest:
+      type: object
+      required:
+        - id
+        - projectId
+        - template
+        - testersNeeded
+        - minutesBudget
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        template:
+          $ref: '#/components/schemas/TestTemplate'
+        title:
+          type: string
+        description:
+          type: string
+        appUrl:
+          type: string
+          description: URL to access the app
+        testersNeeded:
+          type: integer
+          minimum: 1
+          maximum: 10
+        concurrentTesters:
+          type: integer
+          minimum: 1
+          description: Number of testers needed simultaneously
+        minutesBudget:
+          type: number
+          description: Total minutes allocated for this test
+        minutesPerTester:
+          type: number
+          description: Minutes each tester will earn
+        platforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/DevicePlatform'
+        roles:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+        testAccounts:
+          type: array
+          items:
+            type: object
+            properties:
+              username:
+                type: string
+              password:
+                type: string
+              role:
+                type: string
+        seedDataUrl:
+          type: string
+        minimumMinutesOnApp:
+          type: integer
+          description: Minimum minutes required on app
+        deadline:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - draft
+            - open
+            - in_progress
+            - completed
+            - cancelled
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TestSession:
+      type: object
+      required:
+        - id
+        - testRequestId
+        - slotTime
+        - status
+      properties:
+        id:
+          type: string
+        testRequestId:
+          type: string
+        slotTime:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        testers:
+          type: array
+          items:
+            type: object
+            required:
+              - userId
+              - status
+            properties:
+              userId:
+                type: string
+              role:
+                type: string
+              status:
+                type: string
+                enum:
+                  - claimed
+                  - checked_in
+                  - no_show
+                  - completed
+              checkedInAt:
+                type: string
+                format: date-time
+        backupTesters:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+            - scheduled
+            - waiting
+            - in_progress
+            - completed
+            - cancelled
+        createdAt:
+          type: string
+          format: date-time
+
+    Feedback:
+      type: object
+      required:
+        - id
+        - testRequestId
+        - testerId
+        - template
+        - status
+        - submittedAt
+      properties:
+        id:
+          type: string
+        testRequestId:
+          type: string
+        sessionId:
+          type: string
+        testerId:
+          type: string
+        template:
+          $ref: '#/components/schemas/TestTemplate'
+        tasksCompleted:
+          type: array
+          items:
+            type: object
+            properties:
+              task:
+                type: string
+              completed:
+                type: boolean
+              notes:
+                type: string
+        bugs:
+          type: array
+          items:
+            type: object
+            required:
+              - description
+              - severity
+            properties:
+              description:
+                type: string
+              severity:
+                type: string
+                enum:
+                  - critical
+                  - high
+                  - medium
+                  - low
+              reproSteps:
+                type: array
+                items:
+                  type: string
+              screenshotUrls:
+                type: array
+                items:
+                  type: string
+        ratings:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+            maximum: 5
+        insight:
+          type: string
+          description: Free-text insight (required field)
+        recordingUrl:
+          type: string
+        timeOnAppMinutes:
+          type: number
+        status:
+          type: string
+          enum:
+            - submitted
+            - validated
+            - accepted
+            - flagged
+            - rejected
+        validationNotes:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        validatedAt:
+          type: string
+          format: date-time
+
+    WebhookEvent:
+      type: object
+      required:
+        - id
+        - type
+        - projectId
+        - timestamp
+        - data
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+            - test_request.created
+            - test_request.started
+            - test_request.completed
+            - session.scheduled
+            - session.started
+            - session.completed
+            - feedback.submitted
+            - feedback.validated
+            - minutes.earned
+            - minutes.spent
+        projectId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        data:
+          type: object
+
+paths:
+  /auth/device/code:
+    post:
+      summary: Initiate device code flow
+      tags:
+        - Authentication
+      security: []
+      responses:
+        '200':
+          description: Device code created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - device_code
+                  - user_code
+                  - verification_uri
+                  - expires_in
+                  - interval
+                properties:
+                  device_code:
+                    type: string
+                  user_code:
+                    type: string
+                  verification_uri:
+                    type: string
+                  expires_in:
+                    type: integer
+                  interval:
+                    type: integer
+
+  /auth/device/token:
+    post:
+      summary: Poll for device code token
+      tags:
+        - Authentication
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - device_code
+              properties:
+                device_code:
+                  type: string
+      responses:
+        '200':
+          description: Token granted
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - access_token
+                  - token_type
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                  expires_in:
+                    type: integer
+        '400':
+          description: Authorization pending or error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /projects:
+    get:
+      summary: List user's projects
+      tags:
+        - Projects
+      responses:
+        '200':
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - projects
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+
+    post:
+      summary: Create a new project
+      tags:
+        - Projects
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Project created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+
+  /projects/{projectId}:
+    get:
+      summary: Get project details
+      tags:
+        - Projects
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Project details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+
+  /test-requests:
+    get:
+      summary: List test requests
+      tags:
+        - Test Requests
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of test requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - testRequests
+                properties:
+                  testRequests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TestRequest'
+
+    post:
+      summary: Create a test request
+      tags:
+        - Test Requests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectId
+                - template
+                - testersNeeded
+                - minutesBudget
+              properties:
+                projectId:
+                  type: string
+                template:
+                  $ref: '#/components/schemas/TestTemplate'
+                title:
+                  type: string
+                description:
+                  type: string
+                appUrl:
+                  type: string
+                testersNeeded:
+                  type: integer
+                concurrentTesters:
+                  type: integer
+                minutesBudget:
+                  type: number
+                platforms:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DevicePlatform'
+                roles:
+                  type: array
+                  items:
+                    type: object
+                testAccounts:
+                  type: array
+                  items:
+                    type: object
+                deadline:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Test request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestRequest'
+
+  /test-requests/{testRequestId}:
+    get:
+      summary: Get test request details
+      tags:
+        - Test Requests
+      parameters:
+        - name: testRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Test request details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestRequest'
+
+  /test-requests/{testRequestId}/sessions:
+    get:
+      summary: List sessions for a test request
+      tags:
+        - Sessions
+      parameters:
+        - name: testRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - sessions
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TestSession'
+
+    post:
+      summary: Schedule a test session
+      tags:
+        - Sessions
+      parameters:
+        - name: testRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - slotTime
+              properties:
+                slotTime:
+                  type: string
+                  format: date-time
+                timezone:
+                  type: string
+                roles:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Session scheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestSession'
+
+  /sessions/{sessionId}/checkin:
+    post:
+      summary: Check in to a session
+      tags:
+        - Sessions
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Checked in successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestSession'
+
+  /minutes/balance:
+    get:
+      summary: Get minute balance
+      tags:
+        - Minutes
+      responses:
+        '200':
+          description: Minute balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MinuteBalance'
+
+  /minutes/ledger:
+    get:
+      summary: Get minute ledger entries
+      tags:
+        - Minutes
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Ledger entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - entries
+                  - total
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LedgerEntry'
+                  total:
+                    type: integer
+
+  /feedback:
+    get:
+      summary: List feedback for a test request
+      tags:
+        - Feedback
+      parameters:
+        - name: testRequestId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of feedback
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - feedback
+                properties:
+                  feedback:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Feedback'
+
+    post:
+      summary: Submit feedback (tester endpoint)
+      tags:
+        - Feedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - testRequestId
+                - template
+                - insight
+              properties:
+                testRequestId:
+                  type: string
+                sessionId:
+                  type: string
+                template:
+                  $ref: '#/components/schemas/TestTemplate'
+                tasksCompleted:
+                  type: array
+                  items:
+                    type: object
+                bugs:
+                  type: array
+                  items:
+                    type: object
+                ratings:
+                  type: object
+                insight:
+                  type: string
+                recordingUrl:
+                  type: string
+                timeOnAppMinutes:
+                  type: number
+      responses:
+        '201':
+          description: Feedback submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+
+  /feedback/{feedbackId}:
+    get:
+      summary: Get feedback details
+      tags:
+        - Feedback
+      parameters:
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Feedback details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+
+  /feedback/{feedbackId}/accept:
+    post:
+      summary: Accept feedback (developer action)
+      tags:
+        - Feedback
+      parameters:
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Feedback accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+
+  /feedback/{feedbackId}/flag:
+    post:
+      summary: Flag feedback as invalid (developer action)
+      tags:
+        - Feedback
+      parameters:
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Feedback flagged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+
+  /tester/available-tests:
+    get:
+      summary: Browse available tests (tester mode)
+      tags:
+        - Tester
+      parameters:
+        - name: template
+          in: query
+          schema:
+            $ref: '#/components/schemas/TestTemplate'
+        - name: platform
+          in: query
+          schema:
+            $ref: '#/components/schemas/DevicePlatform'
+      responses:
+        '200':
+          description: Available tests
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tests
+                properties:
+                  tests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TestRequest'
+
+  /tester/claim-slot:
+    post:
+      summary: Claim a test slot (tester action)
+      tags:
+        - Tester
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sessionId
+              properties:
+                sessionId:
+                  type: string
+                role:
+                  type: string
+      responses:
+        '200':
+          description: Slot claimed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestSession'
+
+  /webhooks:
+    get:
+      summary: List webhooks
+      tags:
+        - Webhooks
+      parameters:
+        - name: projectId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of webhooks
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - webhooks
+                properties:
+                  webhooks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        url:
+                          type: string
+                        events:
+                          type: array
+                          items:
+                            type: string
+
+    post:
+      summary: Create a webhook
+      tags:
+        - Webhooks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectId
+                - url
+                - events
+              properties:
+                projectId:
+                  type: string
+                url:
+                  type: string
+                events:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Webhook created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  url:
+                    type: string
+                  events:
+                    type: array
+                    items:
+                      type: string
+                  secret:
+                    type: string
+
+tags:
+  - name: Authentication
+    description: Authentication endpoints
+  - name: Projects
+    description: Project management
+  - name: Test Requests
+    description: Create and manage test requests
+  - name: Sessions
+    description: Test session scheduling and management
+  - name: Minutes
+    description: Minute balance and ledger
+  - name: Feedback
+    description: Feedback submission and validation
+  - name: Tester
+    description: Tester-side endpoints
+  - name: Webhooks
+    description: Webhook configuration

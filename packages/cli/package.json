@@ -1,0 +1,39 @@
+{
+  "name": "@testloop/cli",
+  "version": "0.1.0",
+  "description": "Testloop CLI for managing test requests and agent integration",
+  "bin": {
+    "testloop": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs --clean --minify",
+    "dev": "tsup src/index.ts --format cjs --watch",
+    "test": "vitest run",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "testloop",
+    "cli",
+    "testing"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@testloop/sdk": "workspace:*",
+    "commander": "^11.1.0",
+    "chalk": "^5.3.0",
+    "ora": "^8.0.1",
+    "prompts": "^2.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/prompts": "^2.4.9",
+    "tsup": "^8.0.1",
+    "typescript": "^5.3.3",
+    "vitest": "^1.0.4"
+  }
+}
