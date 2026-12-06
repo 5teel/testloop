@@ -41,13 +41,20 @@ interface TestRequest {
   updatedAt: string;
 }
 
+interface Bug {
+  description: string;
+  severity: string;
+  reproSteps?: string[];
+  screenshotUrls?: string[];
+}
+
 interface Feedback {
   id: string;
   testRequestId: string;
   testerId: string;
   template: string;
   insight: string;
-  bugs?: any[];
+  bugs?: Bug[];
   ratings?: Record<string, number>;
   timeOnAppMinutes?: number;
   status: string;
@@ -59,7 +66,7 @@ const users = new Map<string, User>();
 const projects = new Map<string, Project>();
 const testRequests = new Map<string, TestRequest>();
 const feedback = new Map<string, Feedback>();
-const ledger = new Map<string, any[]>();
+const ledger = new Map<string, Record<string, unknown>[]>();
 const deviceCodes = new Map<string, { userId: string; authorized: boolean }>();
 
 function getCurrentUser(req: express.Request): User | null {

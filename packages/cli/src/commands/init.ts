@@ -173,6 +173,7 @@ export async function initCommand(options: { apiUrl?: string }) {
       } catch (err: unknown) {
         const error = err as { message?: string };
         if (error.message?.includes('authorization_pending')) {
+          // Still waiting for authorization
         } else {
           clearInterval(pollInterval);
           console.error('\n❌ Login failed:', error.message);

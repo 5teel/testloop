@@ -6,7 +6,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { TestloopClient } from '@testloop/sdk';
+import { TestloopClient, type TestTemplate, type DevicePlatform } from '@testloop/sdk';
 import * as tools from './tools';
 import type { SpendingLimits } from './guardrails';
 
@@ -260,14 +260,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       const result = await tools.handleCreateTestRequest(context, {
         projectId: context.projectId,
-        template: args.template as any,
+        template: args.template as TestTemplate,
         title: args.title,
         description: args.description,
         appUrl: args.appUrl,
         testersNeeded: args.testersNeeded,
         minutesBudget: args.minutesBudget,
         concurrentTesters: args.concurrentTesters,
-        platforms: args.platforms as any,
+        platforms: args.platforms as DevicePlatform[] | undefined,
       });
 
       return {
