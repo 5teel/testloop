@@ -17,7 +17,8 @@
     "clean": "pnpm -r clean && rm -rf node_modules",
     "dev:mock": "pnpm --filter @testloop/mock-server dev",
     "dev:cli": "pnpm --filter @testloop/cli dev",
-    "dev:mcp": "pnpm --filter @testloop/mcp-server dev"
+    "dev:mcp": "pnpm --filter @testloop/mcp-server dev",
+    "dev:web": "pnpm --filter @testloop/web dev"
   },
   "keywords": [
     "testing",
