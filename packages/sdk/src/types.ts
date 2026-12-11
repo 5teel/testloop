@@ -24,7 +24,15 @@ export interface MinuteBalance {
 export interface LedgerEntry {
   id: string;
   userId: string;
-  type: 'earned' | 'spent' | 'purchased' | 'escrowed' | 'released' | 'refunded' | 'penalty';
+  type:
+    | 'earned'
+    | 'spent'
+    | 'purchased'
+    | 'escrowed'
+    | 'released'
+    | 'refunded'
+    | 'penalty'
+    | 'grant';
   amount: number;
   balance: number;
   testRequestId?: string;
@@ -61,6 +69,10 @@ export interface TestRequest {
   concurrentTesters?: number;
   minutesBudget: number;
   minutesPerTester?: number;
+  sessionMultiplier?: number;
+  deviceMultiplier?: number;
+  /** Escrowed on publish. Present as a quote even while the request is a draft. */
+  chargedMinutes?: number;
   platforms?: DevicePlatform[];
   roles?: Array<{
     name: string;
@@ -169,6 +181,8 @@ export interface Feedback {
   status: FeedbackStatus;
   validationNotes?: string;
   submittedAt: string;
+  /** submittedAt + 48 hours. Unreviewed feedback is accepted at this time. */
+  autoAcceptAt?: string;
   validatedAt?: string;
 }
 
@@ -192,13 +206,16 @@ export interface DeviceCodeResponse {
   device_code: string;
   user_code: string;
   verification_uri: string;
+  /** Seconds until the device code expires. */
   expires_in: number;
+  /** Minimum seconds between token polls. */
   interval: number;
 }
 
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+  /** Seconds until the access token expires. */
   expires_in?: number;
 }
 

@@ -1,10 +1,30 @@
 {
-  "name": "@testloop/mock-server",
+  "name": "@5teel/testloop-mock-server",
   "version": "0.1.0",
   "description": "Mock server for Testloop API development",
+  "author": "5teel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/5teel/testloop.git",
+    "directory": "packages/mock-server"
+  },
+  "homepage": "https://github.com/5teel/testloop#readme",
+  "bugs": {
+    "url": "https://github.com/5teel/testloop/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.js",
   "bin": {
     "testloop-mock": "./dist/index.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
   },
   "files": [
     "dist"
@@ -22,10 +42,10 @@
     "mock",
     "api"
   ],
-  "license": "MIT",
   "dependencies": {
     "express": "^4.18.2",
     "cors": "^2.8.5",
+    "@5teel/testloop-sdk": "workspace:*",
     "uuid": "^9.0.1"
   },
   "devDependencies": {

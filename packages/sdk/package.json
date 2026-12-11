@@ -1,7 +1,24 @@
 {
-  "name": "@testloop/sdk",
+  "name": "@5teel/testloop-sdk",
   "version": "0.1.0",
   "description": "TypeScript SDK for Testloop API",
+  "author": "5teel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/5teel/testloop.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/5teel/testloop#readme",
+  "bugs": {
+    "url": "https://github.com/5teel/testloop/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -29,7 +46,6 @@
     "testing",
     "api-client"
   ],
-  "license": "MIT",
   "dependencies": {},
   "devDependencies": {
     "@types/node": "^20.10.0",

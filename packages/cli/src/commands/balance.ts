@@ -1,4 +1,4 @@
-import { TestloopClient } from '@testloop/sdk';
+import { TestloopClient } from '@5teel/testloop-sdk';
 import { loadConfig, loadToken } from '../config';
 
 export async function balanceCommand(options: { history?: boolean }) {

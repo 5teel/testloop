@@ -30,7 +30,7 @@ We will acknowledge your report within 48 hours and provide a timeline for a fix
 
 Testloop is designed to be **transparent and auditable**. Here's exactly what the public codebase can access:
 
-### CLI (`@testloop/cli`)
+### CLI (`@5teel/testloop-cli`)
 - **Can access**: 
   - Project directory (read/write config files)
   - User home directory (~/.testloop/ for credentials)
@@ -39,7 +39,7 @@ Testloop is designed to be **transparent and auditable**. Here's exactly what th
   - Other directories without explicit permission
   - System secrets or environment variables (except those explicitly set for Testloop)
 
-### MCP Server (`@testloop/mcp-server`)
+### MCP Server (`@5teel/testloop-mcp-server`)
 - **Can access**:
   - Testloop API (via authenticated requests)
   - Environment variables passed by the editor
@@ -50,7 +50,7 @@ Testloop is designed to be **transparent and auditable**. Here's exactly what th
   - System credentials
   - Other environment variables
 
-### SDK (`@testloop/sdk`)
+### SDK (`@5teel/testloop-sdk`)
 - **Can access**:
   - Testloop API endpoints (requires API key or token)
 - **Cannot access**:

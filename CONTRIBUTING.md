@@ -78,7 +78,7 @@ pnpm test
 pnpm test:watch
 
 # Run tests for a specific package
-pnpm --filter @testloop/sdk test
+pnpm --filter @5teel/testloop-sdk test
 ```
 
 ### Development Workflow

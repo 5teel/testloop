@@ -1,4 +1,4 @@
-import { TestloopClient, type CreateTestRequestInput } from '@testloop/sdk';
+import { TestloopClient, quoteChargedMinutes, type CreateTestRequestInput } from '@5teel/testloop-sdk';
 import { checkSpendingLimits, sanitizeFeedbackContent, type SpendingLimits } from './guardrails';
 
 export interface ToolContext {
@@ -61,29 +61,39 @@ export async function handleCreateTestRequest(
   context: ToolContext,
   input: CreateTestRequestInput
 ) {
-  const guardrail = checkSpendingLimits(input.minutesBudget, context.spendingLimits);
+  const quote = quoteChargedMinutes(input);
+  const guardrail = checkSpendingLimits(quote.chargedMinutes, context.spendingLimits);
 
   if (!guardrail.allowed) {
     throw new Error(guardrail.reason);
   }
 
+  const draft = await context.client.createTestRequest(input);
+
   if (guardrail.requiresApproval) {
     return {
       status: 'pending_approval',
-      message: guardrail.reason,
-      request: input,
+      message: `${guardrail.reason} A draft was saved and no minutes were escrowed. Publish it after approval.`,
+      quote,
+      testRequest: {
+        id: draft.id,
+        status: draft.status,
+        chargedMinutes: draft.chargedMinutes,
+      },
     };
   }
 
-  const testRequest = await context.client.createTestRequest(input);
+  const testRequest = await context.client.publishTestRequest(draft.id);
 
   return {
     status: 'created',
+    quote,
     testRequest: {
       id: testRequest.id,
       template: testRequest.template,
       testersNeeded: testRequest.testersNeeded,
       minutesBudget: testRequest.minutesBudget,
+      chargedMinutes: testRequest.chargedMinutes,
       status: testRequest.status,
     },
   };

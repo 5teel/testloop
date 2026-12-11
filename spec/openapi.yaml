@@ -4,16 +4,54 @@ info:
   version: 1.0.0
   description: |
     Public API for Testloop - a peer-to-peer app testing platform.
-    
+
     ## Authentication
-    - API Key: Per-project key for programmatic access
-    - Device Code Flow: Interactive login for CLI
-    
-    ## Minutes System
-    - Testers earn minutes by testing apps
-    - Developers spend minutes to get their apps tested
-    - Minutes can be purchased
-    - Minutes are held in escrow until feedback is validated
+    - API Key: Per-project key in `X-API-Key` for programmatic access
+    - Device code flow: interactive login for the CLI
+    - Every operation except `POST /auth/device/code` and `POST /auth/device/token` requires authentication and returns **401** with `error: unauthorized` when the credential is missing or invalid
+
+    ## Time units
+    `expires_in` and `interval` on the device-code flow, and `expires_in` on the issued token, are **seconds**.
+
+    ## Rate limiting
+    Every endpoint, including login, allows **100 requests per 15-minute** window per credential (or per client IP before a credential exists).
+    Over the limit the API returns **429** with `error: rate_limited` and these headers:
+    - `RateLimit-Limit`: window capacity (100)
+    - `RateLimit-Remaining`: requests left in the current window
+    - `RateLimit-Reset`: seconds until the window resets
+    - `Retry-After`: seconds the client should wait
+
+    ## Pagination
+    **Only** `GET /minutes/ledger` is paginated (`limit` and `offset`).
+    Every other list returns the full collection for that query. Those endpoints do not accept `limit`, `offset`, or cursors.
+
+    ## Minutes, multipliers, and escrow
+    Testers earn minutes by submitting feedback that is accepted. Developers spend minutes to get an app tested. Minutes can also be purchased, and a new account receives a starter grant (`ledger` type `grant`).
+
+    `minutesBudget` on a test request is the **base** amount, before multipliers. The amount actually escrowed is:
+
+    ```
+    deviceMultiplier = 1 if no platforms are set, otherwise the max of:
+      web 1.0, desktop 1.25, android 1.5, ios 2.0
+    sessionMultiplier = 1.5 when concurrentTesters > 1, otherwise 1
+    chargedMinutes = ceil(minutesBudget * sessionMultiplier * deviceMultiplier)
+    ```
+
+    A live multi-user session (more than one tester at the same time) costs 1.5× because of scheduling and the lobby. Scarcer devices cost more; if several platforms are requested, the scarcest one sets the multiplier.
+
+    **Drafts do not escrow.** `POST /test-requests` creates a `draft` and leaves the balance unchanged. Minutes move from `available` to `escrowed` only when `POST /test-requests/{id}/publish` succeeds and the status becomes `open`. If `available` is below `chargedMinutes`, publish returns **400** (not 402) with `error: insufficient_balance`. HTTP 402 is not used.
+
+    ## Feedback validation
+    Submitted feedback includes `autoAcceptAt` = `submittedAt` + 48 hours. If the developer does not accept or flag before that time, the backend sets status to `accepted` and releases the tester's minutes.
+
+    ## Sessions
+    A tester who claims a slot and is still `claimed` when `slotTime` passes is marked `no_show`. The backend writes a `penalty` ledger entry of **-5 minutes** (available balance is not taken below 0).
+
+    ## Webhook signatures
+    Each configured webhook has a secret, returned only on creation. Every delivery includes:
+    - `X-Testloop-Timestamp`: Unix time in seconds when the payload was signed
+    - `X-Testloop-Signature`: `sha256=` plus lowercase hex HMAC-SHA256 of the string `{timestamp}.{rawBody}` using the webhook secret
+    Receivers must reject a delivery whose timestamp is more than **300 seconds** away from the current time (replay window).
     
   license:
     name: MIT
@@ -48,6 +86,11 @@ components:
       properties:
         error:
           type: string
+          description: |
+            Machine-readable code. Known codes:
+            `unauthorized` (401), `insufficient_balance` (400, never 402),
+            `authorization_pending` (400), `invalid_grant` (400),
+            `rate_limited` (429), `not_found` (404), `validation_error` (400).
         message:
           type: string
         details:
@@ -123,6 +166,10 @@ components:
             - released
             - refunded
             - penalty
+            - grant
+          description: |
+            `grant` is a starter grant credited when the account is created (positive amount).
+            `penalty` includes the flat 5-minute no-show deduction.
         amount:
           type: number
           description: Positive for credits, negative for debits
@@ -192,10 +239,22 @@ components:
           description: Number of testers needed simultaneously
         minutesBudget:
           type: number
-          description: Total minutes allocated for this test
+          description: |
+            Base minutes before multipliers. Not escrowed while status is `draft`.
         minutesPerTester:
           type: number
-          description: Minutes each tester will earn
+          description: chargedMinutes divided by testersNeeded, once priced
+        sessionMultiplier:
+          type: number
+          description: 1, or 1.5 when concurrentTesters is greater than 1
+        deviceMultiplier:
+          type: number
+          description: Highest platform multiplier (web 1, desktop 1.25, android 1.5, ios 2). 1 if no platforms are set.
+        chargedMinutes:
+          type: number
+          description: |
+            ceil(minutesBudget * sessionMultiplier * deviceMultiplier).
+            This is the amount moved into escrow on publish. 0 is not stored; the quote is always present, but the balance does not change until publish.
         platforms:
           type: array
           items:
@@ -232,6 +291,9 @@ components:
           format: date-time
         status:
           type: string
+          description: |
+            `draft` is not listed to testers and does not hold escrow.
+            Publishing moves it to `open` and escrows `chargedMinutes`.
           enum:
             - draft
             - open
@@ -382,6 +444,12 @@ components:
         submittedAt:
           type: string
           format: date-time
+        autoAcceptAt:
+          type: string
+          format: date-time
+          description: |
+            submittedAt plus 48 hours. If status is still `submitted` at this time,
+            the backend accepts the feedback and releases the tester's minutes.
         validatedAt:
           type: string
           format: date-time
@@ -418,6 +486,58 @@ components:
         data:
           type: object
 
+  responses:
+    Unauthorized:
+      description: |
+        Missing or invalid API key or bearer token. Returned by every operation
+        except the two device-code endpoints. HTTP 402 is not used for billing failures.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: unauthorized
+            message: Not authenticated
+    TooManyRequests:
+      description: |
+        The caller exceeded 100 requests in the current 15-minute window.
+      headers:
+        RateLimit-Limit:
+          description: Maximum requests allowed in the window.
+          schema:
+            type: integer
+            example: 100
+        RateLimit-Remaining:
+          description: Requests remaining in the current window.
+          schema:
+            type: integer
+        RateLimit-Reset:
+          description: Seconds until the window resets.
+          schema:
+            type: integer
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: rate_limited
+            message: Too many requests
+    InsufficientBalance:
+      description: |
+        Not enough available minutes to escrow `chargedMinutes`.
+        HTTP 400 with `error: insufficient_balance`. HTTP 402 is not used.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: insufficient_balance
+            message: Not enough available minutes to escrow this test request
+
 paths:
   /auth/device/code:
     post:
@@ -426,6 +546,8 @@ paths:
         - Authentication
       security: []
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Device code created
           content:
@@ -447,8 +569,10 @@ paths:
                     type: string
                   expires_in:
                     type: integer
+                    description: Seconds until this device code expires.
                   interval:
                     type: integer
+                    description: Minimum seconds the client must wait between token polls.
 
   /auth/device/token:
     post:
@@ -468,6 +592,8 @@ paths:
                 device_code:
                   type: string
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Token granted
           content:
@@ -484,6 +610,7 @@ paths:
                     type: string
                   expires_in:
                     type: integer
+                    description: Seconds until the access token expires.
         '400':
           description: Authorization pending or error
           content:
@@ -494,9 +621,14 @@ paths:
   /projects:
     get:
       summary: List user's projects
+      description: Not paginated. Only GET /minutes/ledger is paginated.
       tags:
         - Projects
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: List of projects
           content:
@@ -529,6 +661,10 @@ paths:
                 description:
                   type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '201':
           description: Project created
           content:
@@ -548,6 +684,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Project details
           content:
@@ -558,6 +698,7 @@ paths:
   /test-requests:
     get:
       summary: List test requests
+      description: Not paginated. Returns every matching test request. Only the ledger is paginated.
       tags:
         - Test Requests
       parameters:
@@ -570,6 +711,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: List of test requests
           content:
@@ -585,7 +730,10 @@ paths:
                       $ref: '#/components/schemas/TestRequest'
 
     post:
-      summary: Create a test request
+      summary: Create a draft test request
+      description: |
+        Creates a `draft`. The balance is not changed and nothing is escrowed.
+        Call publish to escrow `chargedMinutes` and open the request.
       tags:
         - Test Requests
       requestBody:
@@ -632,12 +780,51 @@ paths:
                   type: string
                   format: date-time
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '201':
-          description: Test request created
+          description: Draft test request created. Minutes are not escrowed yet.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TestRequest'
+
+  /test-requests/{testRequestId}/publish:
+    post:
+      summary: Publish a draft and escrow minutes
+      description: |
+        Moves a `draft` to `open` and escrows `chargedMinutes`
+        (`ceil(minutesBudget * sessionMultiplier * deviceMultiplier)`).
+        No escrow happens before this call. If the draft is already open, the call is rejected.
+      tags:
+        - Test Requests
+      parameters:
+        - name: testRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: Published. Minutes are now escrowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestRequest'
+        '400':
+          description: |
+            `insufficient_balance` when available minutes are below chargedMinutes (HTTP 400, not 402),
+            or the request is not a draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /test-requests/{testRequestId}:
     get:
@@ -651,6 +838,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Test request details
           content:
@@ -670,6 +861,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: List of sessions
           content:
@@ -713,6 +908,10 @@ paths:
                   items:
                     type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '201':
           description: Session scheduled
           content:
@@ -723,6 +922,9 @@ paths:
   /sessions/{sessionId}/checkin:
     post:
       summary: Check in to a session
+      description: |
+        A tester who claimed a slot and has not checked in by `slotTime` is a no-show.
+        The backend marks them `no_show` and records a `penalty` of 5 minutes.
       tags:
         - Sessions
       parameters:
@@ -732,6 +934,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Checked in successfully
           content:
@@ -745,6 +951,10 @@ paths:
       tags:
         - Minutes
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Minute balance
           content:
@@ -755,6 +965,9 @@ paths:
   /minutes/ledger:
     get:
       summary: Get minute ledger entries
+      description: |
+        The only paginated endpoint. `limit` defaults to 50 and `offset` defaults to 0.
+        `total` is the number of entries before paging.
       tags:
         - Minutes
       parameters:
@@ -769,6 +982,10 @@ paths:
             type: integer
             default: 0
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Ledger entries
           content:
@@ -789,6 +1006,7 @@ paths:
   /feedback:
     get:
       summary: List feedback for a test request
+      description: Not paginated. Only GET /minutes/ledger is paginated.
       tags:
         - Feedback
       parameters:
@@ -798,6 +1016,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: List of feedback
           content:
@@ -850,6 +1072,10 @@ paths:
                 timeOnAppMinutes:
                   type: number
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '201':
           description: Feedback submitted
           content:
@@ -869,6 +1095,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Feedback details
           content:
@@ -879,6 +1109,9 @@ paths:
   /feedback/{feedbackId}/accept:
     post:
       summary: Accept feedback (developer action)
+      description: |
+        Releases the tester's share of escrow. If the developer neither accepts nor flags
+        within 48 hours of `submittedAt` (`autoAcceptAt`), the backend performs this accept automatically.
       tags:
         - Feedback
       parameters:
@@ -896,6 +1129,10 @@ paths:
                 notes:
                   type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Feedback accepted
           content:
@@ -926,6 +1163,10 @@ paths:
                 reason:
                   type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Feedback flagged
           content:
@@ -936,6 +1177,7 @@ paths:
   /tester/available-tests:
     get:
       summary: Browse available tests (tester mode)
+      description: Not paginated. Only open (published) requests are listed. Drafts are excluded.
       tags:
         - Tester
       parameters:
@@ -948,6 +1190,10 @@ paths:
           schema:
             $ref: '#/components/schemas/DevicePlatform'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Available tests
           content:
@@ -981,6 +1227,10 @@ paths:
                 role:
                   type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Slot claimed
           content:
@@ -1000,6 +1250,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: List of webhooks
           content:
@@ -1047,6 +1301,10 @@ paths:
                   items:
                     type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '201':
           description: Webhook created
           content:
@@ -1064,6 +1322,11 @@ paths:
                       type: string
                   secret:
                     type: string
+                    description: |
+                      Signing secret, returned only on creation. Deliveries send
+                      `X-Testloop-Timestamp` (Unix seconds) and `X-Testloop-Signature`
+                      (`sha256=` + HMAC-SHA256 of `{timestamp}.{rawBody}`).
+                      Reject timestamps more than 300 seconds from now.
 
 tags:
   - name: Authentication
@@ -1081,4 +1344,7 @@ tags:
   - name: Tester
     description: Tester-side endpoints
   - name: Webhooks
-    description: Webhook configuration
+    description: |
+      Webhook configuration. Outbound deliveries are signed with HMAC-SHA256.
+      Headers: `X-Testloop-Timestamp` (Unix seconds) and `X-Testloop-Signature`
+      (`sha256=<hex>` of `{timestamp}.{rawBody}`). Replay window is 300 seconds.

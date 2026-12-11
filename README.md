@@ -11,7 +11,7 @@ Testloop lets you get your app tested by real users. Earn minutes by testing oth
 
 ## ✨ Core Features
 
-- **One-Click Install**: `npx testloop init` sets up everything
+- **One-Click Install**: `npx @5teel/testloop-cli init` sets up everything
 - **AI Agent Integration**: Built-in MCP server for Cursor, Claude, Windsurf
 - **Minutes-Based Economy**: Earn by testing, spend to get tested
 - **Escrow Protection**: Minutes released only after validation
@@ -24,7 +24,7 @@ Testloop lets you get your app tested by real users. Earn minutes by testing oth
 
 ```bash
 # Install Testloop in your project
-npx testloop init
+npx @5teel/testloop-cli init
 
 # Follow the prompts to:
 # 1. Configure your project
@@ -40,12 +40,12 @@ After setup, your AI agent can use Testloop:
 ### For Other Editors
 
 ```bash
-npx testloop init
+npx @5teel/testloop-cli init
 
 # Then use the CLI directly
-npx testloop status
-npx testloop request
-npx testloop feedback --test-id <id>
+npx @5teel/testloop-cli status
+npx @5teel/testloop-cli request
+npx @5teel/testloop-cli feedback --test-id <id>
 ```
 
 Or use the [paste-in prompt](templates/paste-in-prompt.md) to give your AI agent Testloop capabilities.
@@ -54,10 +54,12 @@ Or use the [paste-in prompt](templates/paste-in-prompt.md) to give your AI agent
 
 This monorepo contains:
 
-- **`@testloop/sdk`** - TypeScript SDK for the Testloop API
-- **`@testloop/cli`** - Command-line tool (`testloop` command)
-- **`@testloop/mcp-server`** - MCP server for AI agent integration
-- **`@testloop/mock-server`** - Local development mock server
+- **`@5teel/testloop-sdk`** - TypeScript SDK for the Testloop API
+- **`@5teel/testloop-cli`** - Command-line tool (binary name `testloop`)
+- **`@5teel/testloop-mcp-server`** - MCP server for AI agent integration
+- **`@5teel/testloop-mock-server`** - Local development mock server
+
+The unscoped npm name `testloop` is already published by a different project, and the `@testloop` org exists, so these packages publish under `@5teel`. After install, the CLI command is still `testloop`.
 - **`spec/openapi.yaml`** - API specification (source of truth)
 - **`templates/`** - Configuration templates and documentation
 
@@ -164,7 +166,7 @@ See [SECURITY.md](SECURITY.md) for full details.
 For Cursor users, you can add Testloop via MCP deeplink:
 
 ```
-cursor://mcp/add?name=testloop&command=npx&args=@testloop/mcp-server
+cursor://mcp/add?name=testloop&command=npx&args=@5teel/testloop-mcp-server
 ```
 
 (This is an example format - actual deeplink support depends on Cursor's implementation)

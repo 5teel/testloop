@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import prompts from 'prompts';
-import { TestloopClient } from '@testloop/sdk';
+import { TestloopClient } from '@5teel/testloop-sdk';
 import {
   detectEditor,
   saveConfig,
@@ -49,7 +49,9 @@ Ask your agent to use Testloop when:
 
 ## Important Notes
 
-- Minutes are held in escrow until you validate feedback
+- A test request starts as a draft. Minutes are escrowed only when it is published
+- Unreviewed feedback auto-accepts after 48 hours
+- Missing a scheduled slot costs 5 minutes
 - Always review feedback and accept or flag it
 - For multiplayer tests, schedule sessions with enough lead time
 - Never commit API keys or test account credentials

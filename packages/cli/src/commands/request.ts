@@ -1,5 +1,5 @@
 import prompts from 'prompts';
-import { TestloopClient, type TestTemplate } from '@testloop/sdk';
+import { TestloopClient, quoteChargedMinutes, type TestTemplate } from '@5teel/testloop-sdk';
 import { loadConfig, loadToken } from '../config';
 
 export async function requestCommand() {
@@ -58,9 +58,10 @@ export async function requestCommand() {
     return;
   }
 
+  const quote = quoteChargedMinutes({ minutesBudget: response.minutesBudget });
   const { maxMinutesPerTest } = config.spendingLimits || {};
-  if (maxMinutesPerTest && response.minutesBudget > maxMinutesPerTest) {
-    console.error(`❌ Budget exceeds limit of ${maxMinutesPerTest} minutes`);
+  if (maxMinutesPerTest && quote.chargedMinutes > maxMinutesPerTest) {
+    console.error(`❌ Charged minutes (${quote.chargedMinutes}) exceed the limit of ${maxMinutesPerTest}`);
     return;
   }
 
@@ -70,7 +71,7 @@ export async function requestCommand() {
   });
 
   try {
-    const testRequest = await client.createTestRequest({
+    const draft = await client.createTestRequest({
       projectId: config.projectId,
       template: response.template as TestTemplate,
       title: response.title,
@@ -78,12 +79,14 @@ export async function requestCommand() {
       testersNeeded: response.testersNeeded,
       minutesBudget: response.minutesBudget,
     });
+    const testRequest = await client.publishTestRequest(draft.id);
 
-    console.log('\n✓ Test request created!\n');
+    console.log('\n✓ Test request published!\n');
     console.log(`ID: ${testRequest.id}`);
     console.log(`Template: ${testRequest.template}`);
     console.log(`Testers: ${testRequest.testersNeeded}`);
-    console.log(`Budget: ${testRequest.minutesBudget} minutes`);
+    console.log(`Base budget: ${testRequest.minutesBudget} minutes`);
+    console.log(`Charged (escrowed): ${testRequest.chargedMinutes} minutes`);
     console.log(`Status: ${testRequest.status}\n`);
   } catch (err: unknown) {
     const error = err as { message?: string };
