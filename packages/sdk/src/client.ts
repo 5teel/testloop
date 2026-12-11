@@ -55,7 +55,7 @@ export class TestloopClient {
           message: response.statusText,
         };
       }
-      throw new Error(`API Error: ${error.message}`);
+      throw new Error(`API Error (${error.error}): ${error.message}`);
     }
 
     return response.json() as Promise<T>;
@@ -128,6 +128,13 @@ export class TestloopClient {
 
   async getTestRequest(testRequestId: string): Promise<TestRequest> {
     return this.request<TestRequest>(`/test-requests/${testRequestId}`);
+  }
+
+  /** Escrow chargedMinutes and move a draft to open. 400 insufficient_balance if short. */
+  async publishTestRequest(testRequestId: string): Promise<TestRequest> {
+    return this.request<TestRequest>(`/test-requests/${testRequestId}/publish`, {
+      method: 'POST',
+    });
   }
 
   async listSessions(testRequestId: string): Promise<{ sessions: TestSession[] }> {

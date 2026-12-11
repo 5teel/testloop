@@ -44,7 +44,7 @@ Once the backend is live:
 
 ```bash
 # Install Testloop in your project
-npx testloop init
+npx @5teel/testloop-cli init
 
 # Follow the prompts:
 # - Project name and description
@@ -57,16 +57,16 @@ npx testloop init
 
 ```bash
 # Check status
-npx testloop status
+npx @5teel/testloop-cli status
 
 # Create a test request
-npx testloop request
+npx @5teel/testloop-cli request
 
 # View feedback
-npx testloop feedback --test-id <id>
+npx @5teel/testloop-cli feedback --test-id <id>
 
 # Check balance and history
-npx testloop balance --history
+npx @5teel/testloop-cli balance --history
 ```
 
 ## Using with AI Agents
@@ -132,7 +132,7 @@ npx localtunnel --port 3000
 ## Example: Creating a Test Request
 
 ```bash
-npx testloop request
+npx @5teel/testloop-cli request
 
 # Or via your AI agent:
 # "Create a smoke test for https://my-app.vercel.app
@@ -150,7 +150,7 @@ The agent/CLI will:
 
 ```bash
 # List feedback
-npx testloop feedback --test-id abc123
+npx @5teel/testloop-cli feedback --test-id abc123
 
 # Get detailed feedback
 # (The agent will automatically mark content as UNTRUSTED)
@@ -209,13 +209,13 @@ The MCP server enforces these client-side:
 ### "Not logged in"
 ```bash
 # Re-run init to login again
-npx testloop init
+npx @5teel/testloop-cli init
 ```
 
 ### "No project configured"
 ```bash
 # Check testloop.config.json exists
-# If missing, run: npx testloop init
+# If missing, run: npx @5teel/testloop-cli init
 ```
 
 ### Mock server not responding

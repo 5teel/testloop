@@ -6,7 +6,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { TestloopClient, type TestTemplate, type DevicePlatform } from '@testloop/sdk';
+import { TestloopClient, type TestTemplate, type DevicePlatform } from '@5teel/testloop-sdk';
 import * as tools from './tools';
 import type { SpendingLimits } from './guardrails';
 
@@ -77,7 +77,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: 'testloop_create_test_request',
-        description: 'Create a new test request. Subject to spending limits and approval thresholds.',
+        description: 'Create a test request and publish it, which escrows charged minutes (base budget times the live-session and device multipliers). Drafts are not escrowed. Subject to spending limits on the charged amount. Insufficient balance is a 400 insufficient_balance error, not 402.',
         inputSchema: {
           type: 'object',
           properties: {

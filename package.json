@@ -15,9 +15,9 @@
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "clean": "pnpm -r clean && rm -rf node_modules",
-    "dev:mock": "pnpm --filter @testloop/mock-server dev",
-    "dev:cli": "pnpm --filter @testloop/cli dev",
-    "dev:mcp": "pnpm --filter @testloop/mcp-server dev"
+    "dev:mock": "pnpm --filter @5teel/testloop-mock-server dev",
+    "dev:cli": "pnpm --filter @5teel/testloop-cli dev",
+    "dev:mcp": "pnpm --filter @5teel/testloop-mcp-server dev"
   },
   "keywords": [
     "testing",

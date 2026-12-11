@@ -74,9 +74,10 @@ Cross-browser/device compatibility. Best for:
 ## Important Notes
 
 ### Minutes System
-- Minutes are held in **escrow** until you validate feedback
-- Always review feedback and accept or flag it within the validation window
-- Auto-accept happens if you don't respond in time
+- Creating a test saves a draft. Minutes are escrowed only when it is published
+- Charged minutes are `ceil(base * session multiplier * device multiplier)`. A live multi-user session is 1.5×. iOS is 2×, Android 1.5×, desktop 1.25×, web 1×
+- Always review feedback and accept or flag it. Unreviewed feedback auto-accepts after 48 hours
+- A tester who misses a scheduled slot loses 5 minutes
 - For multiplayer tests, schedule sessions with enough lead time
 
 ### Security

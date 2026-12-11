@@ -1,9 +1,30 @@
 {
-  "name": "@testloop/cli",
+  "name": "@5teel/testloop-cli",
   "version": "0.1.0",
   "description": "Testloop CLI for managing test requests and agent integration",
+  "author": "5teel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/5teel/testloop.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/5teel/testloop#readme",
+  "bugs": {
+    "url": "https://github.com/5teel/testloop/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "testloop": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
   },
   "files": [
     "dist"
@@ -21,9 +42,8 @@
     "cli",
     "testing"
   ],
-  "license": "MIT",
   "dependencies": {
-    "@testloop/sdk": "workspace:*",
+    "@5teel/testloop-sdk": "workspace:*",
     "commander": "^11.1.0",
     "chalk": "^5.3.0",
     "ora": "^8.0.1",

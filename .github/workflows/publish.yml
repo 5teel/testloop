@@ -11,36 +11,38 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@v4
         with:
-          version: 8
-      
+          version: 9
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20.x
           registry-url: 'https://registry.npmjs.org'
           cache: 'pnpm'
-      
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      
+
+      - name: Check tag matches package version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          node -e "const tag=process.argv[1]; for (const file of ['packages/sdk/package.json','packages/cli/package.json','packages/mcp-server/package.json','packages/mock-server/package.json']) { const version=require('./'+file).version; if (version!==tag) { console.error(file+' is '+version+' but tag is '+tag); process.exit(1); } }" "$TAG"
+
       - name: Build
         run: pnpm build
-      
+
       - name: Test
         run: pnpm test
-      
-      - name: Publish to NPM (with provenance)
-        run: |
-          cd packages/sdk && npm publish --provenance --access public
-          cd ../cli && npm publish --provenance --access public
-          cd ../mcp-server && npm publish --provenance --access public
-          cd ../mock-server && npm publish --provenance --access public
+
+      - name: Publish to npm with provenance
+        run: pnpm -r publish --access public --no-git-checks --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true
