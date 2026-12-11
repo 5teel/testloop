@@ -58,6 +58,7 @@ This monorepo contains:
 - **`@testloop/cli`** - Command-line tool (`testloop` command)
 - **`@testloop/mcp-server`** - MCP server for AI agent integration
 - **`@testloop/mock-server`** - Local development mock server
+- **`@testloop/web`** - Landing page and signed-in dashboard (`apps/web`)
 - **`spec/openapi.yaml`** - API specification (source of truth)
 - **`templates/`** - Configuration templates and documentation
 
@@ -96,6 +97,28 @@ node dist/index.js init --api-url http://localhost:3000/v1
 ```
 
 The mock server simulates the Testloop API, so you can develop and test without the backend.
+
+### Web app
+
+The landing page and dashboard live in `apps/web` (`@testloop/web`). It is a static Vite + React app that talks to the API through `@testloop/sdk`. The base URL defaults to the production API and can be pointed at the mock server.
+
+```bash
+# Terminal 1 — mock API
+pnpm dev:mock
+
+# Terminal 2 — dashboard
+pnpm dev:web
+```
+
+Open http://localhost:5173.
+
+Sign in with a device code (open the verification link, or wait — the mock approves it after a few seconds) or with email. The mock includes `dev_code` in the email response so you can finish without a mailbox. A production API will not return that field.
+
+From the dashboard you can read your balance and ledger, create test requests, browse tests as a tester, check into a session lobby, submit template feedback, accept or reject what you receive, buy minute packs (the mock stands in for Stripe Checkout), and manage project API keys plus spend caps.
+
+Change the API base URL in Settings, or set `VITE_TESTLOOP_API_URL` at build time. Do not put secrets in `VITE_` variables — Vite inlines them into the browser bundle. The checked-in default for local dev is `http://localhost:3000/v1` (see `apps/web/.env.development`). A production build falls back to `https://api.testloop.dev/v1`.
+
+`netlify.toml` builds the static site for Netlify (`apps/web/dist`). Cloudflare Pages can publish that same folder; `apps/web/public/_redirects` is the SPA fallback and is copied into the build. This repo does not deploy on its own.
 
 ### Running Tests
 
